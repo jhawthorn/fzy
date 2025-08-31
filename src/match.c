@@ -12,7 +12,7 @@
 #include "../config.h"
 
 char *strcasechr(const char *s, char c) {
-	const char accept[3] = {c, toupper(c), 0};
+	const char accept[3] = {c, toupper((unsigned char)c), 0};
 	return strpbrk(s, accept);
 }
 
@@ -59,10 +59,10 @@ static void setup_match_struct(struct match_struct *match, const char *needle, c
 	}
 
 	for (int i = 0; i < match->needle_len; i++)
-		match->lower_needle[i] = tolower(needle[i]);
+		match->lower_needle[i] = tolower((unsigned char)needle[i]);
 
 	for (int i = 0; i < match->haystack_len; i++)
-		match->lower_haystack[i] = tolower(haystack[i]);
+		match->lower_haystack[i] = tolower((unsigned char)haystack[i]);
 
 	precompute_bonus(haystack, match->match_bonus);
 }
