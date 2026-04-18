@@ -1,13 +1,13 @@
 #include <ctype.h>
-#include <string.h>
-#include <strings.h>
-#include <stdio.h>
 #include <float.h>
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <strings.h>
 
-#include "match.h"
 #include "bonus.h"
+#include "match.h"
 
 #include "../config.h"
 
@@ -50,7 +50,8 @@ static void precompute_bonus(const char *haystack, score_t *match_bonus) {
 	}
 }
 
-static void setup_match_struct(struct match_struct *match, const char *needle, const char *haystack) {
+static void setup_match_struct(struct match_struct *match, const char *needle,
+			       const char *haystack) {
 	match->needle_len = strlen(needle);
 	match->haystack_len = strlen(haystack);
 
@@ -67,7 +68,8 @@ static void setup_match_struct(struct match_struct *match, const char *needle, c
 	precompute_bonus(haystack, match->match_bonus);
 }
 
-static inline void match_row(const struct match_struct *match, int row, score_t *curr_D, score_t *curr_M, const score_t *last_D, const score_t *last_M) {
+static inline void match_row(const struct match_struct *match, int row, score_t *curr_D,
+			     score_t *curr_M, const score_t *last_D, const score_t *last_M) {
 	int n = match->needle_len;
 	int m = match->haystack_len;
 	int i = row;
@@ -88,11 +90,10 @@ static inline void match_row(const struct match_struct *match, int row, score_t 
 			if (!i) {
 				score = (j * SCORE_GAP_LEADING) + match_bonus[j];
 			} else if (j) { /* i > 0 && j > 0*/
-				score = max(
-						prev_M + match_bonus[j],
+				score = max(prev_M + match_bonus[j],
 
-						/* consecutive match, doesn't stack with match_bonus */
-						prev_D + SCORE_MATCH_CONSECUTIVE);
+					    /* consecutive match, doesn't stack with match_bonus */
+					    prev_D + SCORE_MATCH_CONSECUTIVE);
 			}
 			prev_D = last_D[j];
 			prev_M = last_M[j];
@@ -145,9 +146,10 @@ score_t match(const char *needle, const char *haystack) {
 	return M[m - 1];
 }
 
-score_t match_positions(const char *needle, const char *haystack, size_t *positions) {
-	if (!*needle)
-		return SCORE_MIN;
+score_t match_positions(const char *needle, const char *haystack, size_t *positions,
+			size_t *out_count) {
+	if (out_count)
+		*out_count = 0;
 
 	struct match_struct match;
 	setup_match_struct(&match, needle, haystack);
@@ -167,9 +169,11 @@ score_t match_positions(const char *needle, const char *haystack, size_t *positi
 		 * matches needle. If the lengths of the strings are equal the
 		 * strings themselves must also be equal (ignoring case).
 		 */
-		if (positions)
+		if (positions && out_count) {
 			for (int i = 0; i < n; i++)
 				positions[i] = i;
+			*out_count = (size_t)n;
+		}
 		return SCORE_MAX;
 	}
 
@@ -177,9 +181,14 @@ score_t match_positions(const char *needle, const char *haystack, size_t *positi
 	 * D[][] Stores the best score for this position ending with a match.
 	 * M[][] Stores the best possible score at this position.
 	 */
-	score_t (*D)[MATCH_MAX_LEN], (*M)[MATCH_MAX_LEN];
+	score_t(*D)[MATCH_MAX_LEN], (*M)[MATCH_MAX_LEN];
 	M = malloc(sizeof(score_t) * MATCH_MAX_LEN * n);
 	D = malloc(sizeof(score_t) * MATCH_MAX_LEN * n);
+	if (!M || !D) {
+		free(M);
+		free(D);
+		return SCORE_MIN;
+	}
 
 	match_row(&match, 0, D[0], M[0], D[0], M[0]);
 	for (int i = 1; i < n; i++) {
@@ -189,6 +198,8 @@ score_t match_positions(const char *needle, const char *haystack, size_t *positi
 	/* backtrace to find the positions of optimal matching */
 	if (positions) {
 		int match_required = 0;
+		size_t pos_idx = 0; /* new: track how many we actually wrote */
+
 		for (int i = n - 1, j = m - 1; i >= 0; i--) {
 			for (; j >= 0; j--) {
 				/*
@@ -208,9 +219,26 @@ score_t match_positions(const char *needle, const char *haystack, size_t *positi
 					match_required =
 					    i && j &&
 					    M[i][j] == D[i - 1][j - 1] + SCORE_MATCH_CONSECUTIVE;
-					positions[i] = j--;
+
+					if (pos_idx < (size_t)n) /* safety */
+						positions[pos_idx++] = (size_t)j;
+
+					j--; /* move to previous haystack char */
 					break;
 				}
+			}
+		}
+
+		/* The positions are currently in reverse order (from end to start) */
+		/* Reverse them so they are in increasing order */
+		if (out_count) {
+			*out_count = pos_idx;
+
+			/* Reverse the array in place */
+			for (size_t left = 0, right = pos_idx - 1; left < right; left++, right--) {
+				size_t temp = positions[left];
+				positions[left] = positions[right];
+				positions[right] = temp;
 			}
 		}
 	}
