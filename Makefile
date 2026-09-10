@@ -1,6 +1,6 @@
 VERSION=1.1
 
-CPPFLAGS=-DVERSION=\"${VERSION}\" -D_GNU_SOURCE
+CPPFLAGS=-DVERSION=\"${VERSION}\" -D_GNU_SOURCE -D__EXTENSIONS__
 CFLAGS+=-MD -Wall -Wextra -g -std=c99 -O3 -pedantic -Ideps -Werror=vla
 PREFIX?=/usr/local
 MANDIR?=$(PREFIX)/share/man
