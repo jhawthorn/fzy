@@ -1,6 +1,6 @@
 VERSION=1.1
 
-CPPFLAGS=-DVERSION=\"${VERSION}\" -D_GNU_SOURCE
+CPPFLAGS=-DVERSION=\"${VERSION}\" -D_GNU_SOURCE -D__EXTENSIONS__
 CFLAGS+=-MD -Wall -Wextra -g -std=c99 -O3 -pedantic -Ideps -Werror=vla
 PREFIX?=/usr/local
 MANDIR?=$(PREFIX)/share/man
@@ -19,7 +19,7 @@ TESTOBJECTS=test/fzytest.c test/test_properties.c test/test_choices.c test/test_
 all: fzy
 
 test/fzytest: $(TESTOBJECTS)
-	$(CC) $(CFLAGS) $(CCFLAGS) -Isrc -o $@ $(TESTOBJECTS) $(LIBS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(CCFLAGS) -Isrc -o $@ $(TESTOBJECTS) $(LIBS)
 
 acceptance: fzy
 	cd test/acceptance && bundle --quiet && bundle exec ruby acceptance_test.rb
